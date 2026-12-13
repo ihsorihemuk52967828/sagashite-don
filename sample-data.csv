@@ -1,0 +1,13 @@
+格納場所,アプリ名,分類,利用目的,主な機能,備考,検索キーワード,実パス,Bundle ID
+/Applications,Safari,ブラウザ,ウェブページの閲覧,タブ、ブックマーク、リーディングリスト、パスワード管理,,ブラウザ ウェブ インターネット ホームページ,/Applications/Safari.app,com.apple.Safari
+/Applications,Firefox,ブラウザ,ウェブページの閲覧,タブ、拡張機能、プライベートブラウジング,,ブラウザ ウェブ インターネット,/Applications/Firefox.app,org.mozilla.firefox
+/Applications,Google Chrome,ブラウザ,インターネット閲覧に使用する,タブ管理、拡張機能対応、プライベートブラウジング,,ウェブブラウザ タブ 拡張機能,/Applications/Google Chrome.app,com.google.Chrome
+/Applications,Microsoft Word,文書作成,ワープロで文章を作成・編集する,テンプレート、リアルタイム共同編集、クラウド同期、校正機能,,ワープロ 文書作成 共同編集,/Applications/Microsoft Word.app,com.microsoft.Word
+/Applications,Microsoft Excel,表計算,スプレッドシートの作成・編集・共有を行う,データ入力、数式計算、チャート作成、共同編集、AIによる分析支援,,スプレッドシート 表計算 データ分析 チャート 共同編集,/Applications/Microsoft Excel.app,com.microsoft.Excel
+/System/Applications,Preview,ユーティリティ,PDFと画像の閲覧・注釈,PDF表示、注釈、署名、画像の形式変換,,PDF 画像 プレビュー 注釈,/System/Applications/Preview.app,com.apple.Preview
+/System/Applications/Utilities,Terminal,開発ツール,コマンドライン操作,シェル実行、SSH接続,,ターミナル コマンド シェル CLI,/System/Applications/Utilities/Terminal.app,com.apple.Terminal
+/Applications,Visual Studio Code,開発ツール,プログラムの作成・編集,コード編集、デバッグ、Git連携、拡張機能,,エディタ プログラミング コーディング 開発,/Applications/Visual Studio Code.app,com.microsoft.VSCode
+/Applications,Zotero,研究,文献管理と引用作成,資料収集・整理・引用生成・共有,,文献管理 引用ツール 研究支援,/Applications/Zotero.app,org.zotero.zotero
+/Applications,VLC,メディア再生,動画・音声ファイルを再生するためのプレイヤー,多種メディアフォーマット対応、ネットワークストリーム再生、字幕・オーディオトラック切替,,動画再生 音声再生 ストリーミング,/Applications/VLC.app,org.videolan.vlc
+/Applications,Obsidian,文書作成,Markdownでノートや知識ベースを管理する,ローカルフォルダ上でMarkdownファイルを編集・リンクし、グラフビューやプラグインで拡張,,ノート管理 マークダウン 知識ベース,/Applications/Obsidian.app,md.obsidian
+/Applications,1Password,パスワード管理,機密情報を安全に保存し、ウェブサイトやアプリへのログインを自動化する,パスワード生成・保存、フォーム入力の自動化、多要素認証サポート、データ共有・監視,,パスワード管理 アクセス自動化 セキュリティ,/Applications/1Password.app,com.1password.1password

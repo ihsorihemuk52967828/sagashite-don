@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探して起動</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+         margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
+  header { position: sticky; top: 0; background: Canvas; padding-bottom: 8px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type="search"] { flex: 1 1 240px; font-size: 16px; padding: 6px 8px; }
+  select, label.chk { font-size: 14px; }
+  #count { font-size: 13px; opacity: .75; margin: 6px 0; }
+  #nodata { border: 1px solid #d97706; border-radius: 8px; padding: 12px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
+           padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; opacity: .8; }
+  mark { background: #ffe58a; color: #222; border-radius: 2px; }
+  .flag { display: inline-block; font-size: 11px; border: 1px solid #d97706; color: #d97706;
+          border-radius: 8px; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+  td.loc, td.cat, td.act { white-space: nowrap; }
+  td.act button { font-size: 12px; margin-right: 4px; padding: 2px 8px; }
+  td.act button:disabled { opacity: .4; }
+  .path { font-size: 11px; opacity: .6; word-break: break-all; }
+  dialog { width: min(560px, 92vw); border-radius: 10px; }
+  dialog label { display: block; font-size: 13px; margin: 10px 0 2px; }
+  dialog input[type="text"], dialog textarea { width: 100%; box-sizing: border-box;
+    font-size: 14px; padding: 6px 8px; }
+  dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  #saved { font-size: 13px; color: #15803d; }
+</style>
+</head>
+<body>
+<header>
+  <h1>探して起動</h1>
+  <div class="controls">
+    <input id="q" type="search" placeholder="用途・機能・名称で検索（スペース区切りでAND検索）" autocomplete="off">
+    <select id="fcat"><option value="">分類：すべて</option></select>
+    <select id="floc"><option value="">格納場所：すべて</option></select>
+    <select id="sort">
+      <option value="orig">元の順</option>
+      <option value="name">名前順</option>
+      <option value="cat">分類順</option>
+    </select>
+    <label class="chk"><input id="fneed" type="checkbox"> 要確認のみ</label>
+    <label class="chk"><input id="flaunch" type="checkbox"> 起動できるもののみ</label>
+  </div>
+  <div id="count"></div>
+</header>
+<div id="nodata" hidden>
+  データファイルが見つかりません。
+  <code>~/Library/Application Support/app-purpose-search/data.json</code>
+  を配置してから、メニューの「編集」→「データファイルを読み直す」（Command+R）を選んでください。
+</div>
+<div id="saved" role="status"></div>
+<dialog id="editor">
+  <h2 id="editor-title" style="font-size:16px;margin:0"></h2>
+  <label>分類<input id="e-c" type="text"></label>
+  <label>利用目的<textarea id="e-p" rows="3"></textarea></label>
+  <label>主な機能<textarea id="e-f" rows="3"></textarea></label>
+  <label>検索キーワード（同義語をスペース区切りで）<input id="e-k" type="text"></label>
+  <label>備考<input id="e-o" type="text"></label>
+  <div class="buttons">
+    <button id="e-cancel" type="button">取り消す</button>
+    <button id="e-save" type="button">保存する</button>
+  </div>
+</dialog>
+<table>
+  <thead><tr><th>アプリ名</th><th>分類</th><th>格納場所</th><th>利用目的</th><th>主な機能</th><th>備考</th><th>操作</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+const LOC = {
+  "/Applications": "Applications",
+  "/Applications/Utilities": "Utilities",
+  "_CoreServices_Applications": "CoreServices",
+  "_Developer_Applications": "Developer",
+  "_Xcode_Additional Tools/Audio": "Xcode追加 Audio",
+  "_Xcode_Additional Tools/Graphics": "Xcode追加 Graphics",
+  "_Xcode_Additional Tools/Hardware": "Xcode追加 Hardware",
+  "_Xcode_Additional Tools/Utilities": "Xcode追加 Utilities"
+};
+const ROOT = window.__APP_DATA__ || null;
+const DATA = (ROOT && Array.isArray(ROOT.apps)) ? ROOT.apps : [];
+const $ = id => document.getElementById(id);
+const norm = s => (s || "").normalize("NFKC").toLowerCase();
+const needsCheck = d => ((d.o || "").includes("推定") || (d.o || "").includes("要確認"))
+                        && !(d.o || "").includes("調査済み");
+const hay = d => norm([LOC[d.g] || d.g, d.n, d.displayName, d.c, d.p, d.f, d.o, d.k, d.path].join(" "));
+const shownName = d => d.displayName || d.n;
+
+function esc(s) {
+  return (s || "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function highlight(text, terms) {
+  let out = esc(text);
+  for (const t of terms) {
+    if (!t) continue;
+    const et = esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp("(" + et + ")", "gi"), "<mark>$1</mark>");
+  }
+  return out;
+}
+function send(action, path) {
+  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.launcher) {
+    window.webkit.messageHandlers.launcher.postMessage({action: action, path: path});
+  } else {
+    alert("この画面はブラウザ表示のため、起動はできません。\n" + path);
+  }
+}
+
+function render() {
+  const terms = norm($("q").value).split(/\s+/).filter(Boolean);
+  const cat = $("fcat").value, loc = $("floc").value;
+  const need = $("fneed").checked, launchOnly = $("flaunch").checked;
+  let list = DATA.map((d, i) => ({d: d, i: i})).filter(x => {
+    const d = x.d;
+    if (cat && d.c !== cat) return false;
+    if (loc && d.g !== loc) return false;
+    if (need && !needsCheck(d)) return false;
+    if (launchOnly && !d.launch) return false;
+    const h = hay(d);
+    return terms.every(t => h.includes(t));
+  });
+  const sort = $("sort").value;
+  if (sort === "name") list.sort((a, b) => shownName(a.d).localeCompare(shownName(b.d), "ja"));
+  if (sort === "cat") list.sort((a, b) =>
+    a.d.c.localeCompare(b.d.c, "ja") || shownName(a.d).localeCompare(shownName(b.d), "ja"));
+  $("rows").innerHTML = list.map(x => {
+    const d = x.d;
+    const dis = d.launch ? "" : " disabled";
+    return "<tr><td>" + highlight(shownName(d), terms)
+      + (needsCheck(d) ? '<span class="flag">要確認</span>' : "")
+      + (d.path ? '<div class="path">' + esc(d.path) + "</div>" : "")
+      + "</td><td class='cat'>" + highlight(d.c, terms)
+      + "</td><td class='loc'>" + highlight(LOC[d.g] || d.g, terms)
+      + "</td><td>" + highlight(d.p, terms)
+      + "</td><td>" + highlight(d.f, terms)
+      + "</td><td>" + highlight(d.o, terms)
+      + "</td><td class='act'>"
+      + '<button data-act="launch" data-i="' + x.i + '"' + dis + ">起動</button>"
+      + '<button data-act="reveal" data-i="' + x.i + '"' + dis + ">Finder</button>"
+      + '<button data-act="edit" data-i="' + x.i + '">編集</button>'
+      + "</td></tr>";
+  }).join("");
+  const gen = ROOT && ROOT.generated ? "（データ作成日 " + ROOT.generated + "）" : "";
+  $("count").textContent = list.length + " / " + DATA.length + " 件" + gen;
+}
+
+function init() {
+  if (!ROOT) $("nodata").hidden = false;
+  const cats = [...new Set(DATA.map(d => d.c).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "ja"));
+  for (const c of cats) {
+    const o = document.createElement("option");
+    o.value = c; o.textContent = c; $("fcat").appendChild(o);
+  }
+  const locs = [...new Set(DATA.map(d => d.g).filter(Boolean))];
+  for (const g of locs) {
+    const o = document.createElement("option");
+    o.value = g; o.textContent = LOC[g] || g; $("floc").appendChild(o);
+  }
+  for (const id of ["q", "fcat", "floc", "sort", "fneed", "flaunch"]) {
+    $(id).addEventListener("input", render);
+  }
+  let editing = null;
+  window.__editSaved = () => {
+    $("saved").textContent = "保存しました。編集は edits.json にも記録されています。";
+  };
+  $("rows").addEventListener("click", e => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || btn.disabled) return;
+    const d = DATA[Number(btn.dataset.i)];
+    if (!d) return;
+    if (btn.dataset.act === "edit") {
+      editing = d;
+      $("editor-title").textContent = shownName(d) + " の編集";
+      for (const f of ["c", "p", "f", "o", "k"]) $("e-" + f).value = d[f] || "";
+      $("saved").textContent = "";
+      $("editor").showModal();
+      $("e-p").focus();
+      return;
+    }
+    if (d.path) send(btn.dataset.act, d.path);
+  });
+  $("e-cancel").addEventListener("click", () => $("editor").close());
+  $("e-save").addEventListener("click", () => {
+    if (!editing) return;
+    const values = {};
+    for (const f of ["c", "p", "f", "o", "k"]) {
+      values[f] = $("e-" + f).value.trim();
+      editing[f] = values[f];
+    }
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.launcher) {
+      window.webkit.messageHandlers.launcher.postMessage(Object.assign({
+        action: "save", name: editing.n, path: editing.path || "",
+        bundleId: editing.bundleId || ""
+      }, values));
+    } else {
+      $("saved").textContent = "ブラウザ表示のため保存できません。";
+    }
+    $("editor").close();
+    render();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "/" && document.activeElement !== $("q")) {
+      e.preventDefault(); $("q").focus();
+    }
+    if (e.key === "Escape" && document.activeElement === $("q")) {
+      $("q").value = ""; render();
+    }
+  });
+  render();
+  $("q").focus();
+}
+init();
+</script>
+</body>
+</html>

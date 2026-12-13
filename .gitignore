@@ -1,0 +1,9 @@
+# 自分の一覧と生成物は公開しない
+data.json
+edits.json
+descriptions-draft*.csv
+*.checkpoint.jsonl
+describe-*.log
+*.app/
+__pycache__/
+.DS_Store
