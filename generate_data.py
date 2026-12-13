@@ -54,8 +54,16 @@ def main():
     if "--edits" in sys.argv:
         edits_path = pathlib.Path(sys.argv[sys.argv.index("--edits") + 1])
     else:
-        # 検索アプリケーションが記録した edits.json があれば重ねる
-        for candidate in (out.parent / "edits.json", source.parent / "edits.json"):
+        # 検索アプリケーションが記録した edits.json があれば重ねる。
+        # アプリは ~/Library/Application Support/app-purpose-search/ に
+        # 記録するため、出力先・元ファイルの隣だけでなく、そこも見る。
+        candidates = (
+            out.parent / "edits.json",
+            source.parent / "edits.json",
+            pathlib.Path.home()
+            / "Library/Application Support/app-purpose-search/edits.json",
+        )
+        for candidate in candidates:
             if candidate.is_file():
                 edits_path = candidate
                 break

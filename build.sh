@@ -24,7 +24,18 @@ swiftc -O -o "$APP/Contents/MacOS/AppSearch" main.swift -framework Cocoa -framew
 
 cp index.html "$APP/Contents/Resources/index.html"
 cp Info.plist "$APP/Contents/Info.plist"
-if [ -f AppIcon.icns ]; then
+if [ -f AppIcon.png ] && command -v iconutil >/dev/null 2>&1; then
+  # icns は Mac の iconutil で作る（手作り icns は小さい表示で崩れる場合がある）
+  ICONSET="$(mktemp -d)/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" \
+              "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" \
+              "512 icon_256x256@2x" "512 icon_512x512" "1024 icon_512x512@2x"; do
+    set -- $spec
+    sips -z "$1" "$1" AppIcon.png --out "$ICONSET/$2.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+elif [ -f AppIcon.icns ]; then
   cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
 

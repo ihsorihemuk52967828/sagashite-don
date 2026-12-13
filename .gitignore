@@ -7,3 +7,4 @@ describe-*.log
 *.app/
 __pycache__/
 .DS_Store
+icon-candidates/
