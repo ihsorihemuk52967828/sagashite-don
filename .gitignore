@@ -8,3 +8,6 @@ describe-*.log
 __pycache__/
 .DS_Store
 icon-candidates/
+
+# 変更前の控えは公開しない
+*.bak-*

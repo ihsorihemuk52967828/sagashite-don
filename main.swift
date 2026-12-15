@@ -1,7 +1,7 @@
 import Cocoa
 import WebKit
 
-// 探して起動
+// 探してドン
 // - 検索データは ~/Library/Application Support/app-purpose-search/data.json を読む
 // - データの差し替えだけでは再ビルド不要
 // - 検索結果からアプリケーションを起動できる（許可した場所の実在する .app のみ）
@@ -9,7 +9,7 @@ import WebKit
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var webView: WKWebView!
-    let appTitle = "探して起動"
+    let appTitle = "探してドン"
     let frameName = "MainWindow"
 
     // 起動を許可する場所

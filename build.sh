@@ -1,5 +1,5 @@
 #!/bin/bash
-# 探して起動をこのフォルダ内に作成します。
+# 探してドンをこのフォルダ内に作成します。
 # あわせて data.json を
 #   ~/Library/Application Support/app-purpose-search/data.json
 # へ配置します（既存の data.json がある場合は日付入りの控えを残します）。
@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="探して起動.app"
+APP="探してドン.app"
 DATA_DIR="$HOME/Library/Application Support/app-purpose-search"
 DATA_FILE="$DATA_DIR/data.json"
 

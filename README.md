@@ -1,6 +1,7 @@
-# 探して起動（sagashite-kidou）
+# 探してドン（sagashite-don）
 
 用途で探して起動するMacアプリケーション。
+旧称は「探して起動」（sagashite-kidou）。
 
 アプリケーションの名称だけでは、何に利用するのか思い出せない。
 その困りごとのための、小さな検索・起動キットである。
@@ -31,35 +32,47 @@
 | `dictionary` 共通辞書（同梱132件） | なし | なし |
 | `appstore` App Storeの公式説明文 | ネット接続 | Bundle IDのみ |
 | `homebrew` Homebrew Caskの一行説明 | ネット接続 | 照合は手元で実施 |
-| `llm` ローカルLLM（LM Studio / Ollama） | ローカルモデル | なし（localhost） |
+| `macsoft` 新しもの好きのダウンロード（macsoft.jp）の日本語紹介 | ネット接続 | アプリ名 |
+| `macappslibrary` Mac Apps Libraryの英語紹介・機能一覧 | ネット接続 | 一覧は手元で照合、詳細は該当分のみ取得 |
+| `llm` ローカルLLM（LM Studio / Ollama等、任意） | ローカルモデルと推論サーバ | なし（localhost） |
 | `llm` クラウドLLM | APIキー | アプリ名と根拠情報 |
 | `rule` アプリケーション自身の宣言から定型文 | なし | なし |
 
 外部の説明文という裏付けがないLLM生成には、モデルの確信度に
-かかわらず「要確認」が付く。推測で埋めるより、印を付けて
+かかわらず「要確認」が付く。macsoft.jpとMac Apps Libraryの
+紹介文も、他者の文章であるため、そのまま正本へ転記せず、
+出典を付けた根拠としてLLM生成と人の確認に使う。推測で埋めるより、印を付けて
 人が見る形を既定としている。
 
 ## 使い方
 
-必要なもの：macOS、Python 3、Xcode Command Line Tools
-（`xcode-select --install`）。
+基本の必要なもの：macOS、Python 3、Xcode Command Line Tools
+（`xcode-select --install`）。Excel形式の一覧を使う場合だけ、
+別途openpyxlが必要である。
+
+LM Studioは必須ではない。`llm`手段でローカルLLMに説明文を
+書かせる場合にだけ、LM Studio、Ollamaなどの推論サーバと
+モデルが必要になる。クラウドLLMを使う場合はAPIキーが必要である。
+LLMを使わず、共通辞書、App Store、Homebrew、macsoft.jp、
+Mac Apps Library、定型文だけで下書きを作り、不足分を自分で
+CSV／Excelへ追記してもよい。その場合はLM Studioは不要である。
 
 ```bash
-# 1. 説明文の下書きを作る（何も入れていない環境の例）
-python3 describe_apps.py --out descriptions-draft.csv
+# 1. 説明文の下書きを作る（LM Studioなしの例）
+python3 describe_apps.py --methods dictionary,appstore,homebrew,macsoft,macappslibrary,rule --out descriptions-draft.csv
 
-# ローカルLLMがある場合（LM Studioの例）
-python3 describe_apps.py --methods dictionary,appstore,homebrew,llm,rule \
+# ローカルLLMを使う場合（LM Studioの例。モデルを読み込み、サーバを起動しておく）
+python3 describe_apps.py --methods dictionary,appstore,homebrew,macsoft,macappslibrary,llm,rule \
   --llm-model <モデル名> --out descriptions-draft.csv
 
-# 2. descriptions-draft.csv を確認・修正する（Excel等で開ける）
+# 2. descriptions-draft.csv を確認・修正し、不足するアプリケーションや説明を追記する（Excel等で開ける）
 
 # 3. data.json を作る
 python3 generate_data.py descriptions-draft.csv data.json
 
 # 4. 検索アプリケーションを作って配置する
 bash build.sh
-open "探して起動.app"
+open "探してドン.app"
 ```
 
 全件生成は時間がかかるため、1件ごとに控えファイルへ追記する。
@@ -72,11 +85,14 @@ open "探して起動.app"
 ```bash
 python3 generate_data.py sample-data.csv data.json
 bash build.sh
-open "探して起動.app"
+open "探してドン.app"
 ```
 
 ## 検索と起動
 
+- 背景と文字色はmacOSの外観に合わせる。ダークモードでは黒地に
+  白文字、ライトモードでは白地に黒文字になる。検索で一致した
+  部分は薄黄色で強調する。
 - 検索対象は、アプリ名、分類、格納場所、利用目的、主な機能、備考、
   検索キーワード、実パス。スペース区切りのAND検索。
 - 「検索キーワード」に同義語を入れておくと、
@@ -98,8 +114,10 @@ open "探して起動.app"
 
 - 検索アプリケーションは外部へ送信しない。
 - `describe_apps.py` の外部送信は、選んだ手段による。
-  App StoreへはBundle ID、クラウドLLMへはアプリケーション名と
-  根拠情報だけを送る。ローカルLLMと定型文は送信しない。
+  App StoreへはBundle ID、macsoft.jpへはアプリケーション名、
+  クラウドLLMへはアプリケーション名と根拠情報だけを送る。
+  Mac Apps Libraryは一覧を一度取得して手元で照合し、該当する
+  詳細ページだけを取得する。ローカルLLMと定型文は送信しない。
 - 自分の一覧（CSV／Excel、`data.json`）は、使っている道具を
   推測させる情報である。公開リポジトリへ含めないこと。
   `.gitignore` で除外してある。

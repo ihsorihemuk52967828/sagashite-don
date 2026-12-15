@@ -5,6 +5,8 @@
   dictionary  キット同梱の共通辞書（common-apps.json）から引く
   appstore    iTunes Search API で Bundle ID から説明文を取得する
   homebrew    Homebrew Cask の JSON API から説明文を取得する
+  macsoft     新しもの好きのダウンロード（macsoft.jp）の日本語紹介を根拠にする
+  macappslibrary Mac Apps Library の英語紹介・機能一覧を根拠にする
   llm         OpenAI互換API（LM Studio / Ollama / クラウド等）に
               根拠情報を渡して日本語の説明を書かせる
   rule        アプリケーション自身の宣言（カテゴリ、URLスキーム、
@@ -19,6 +21,7 @@
 
 import argparse
 import csv
+import html
 import json
 import os
 import plistlib
@@ -26,7 +29,9 @@ import re
 import sys
 import time
 import urllib.parse
+import unicodedata
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 
 DEFAULT_ROOTS = [
@@ -237,7 +242,7 @@ def http_get_json(url, cache_path=None, timeout=20):
     if cache_path and Path(cache_path).is_file():
         with Path(cache_path).open(encoding="utf-8") as fh:
             return json.load(fh)
-    req = urllib.request.Request(url, headers={"User-Agent": "app-purpose-search/0.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "sagashite-don/0.2 (+description draft)"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     if cache_path:
@@ -323,6 +328,255 @@ def homebrew_description(ev, index):
     }
 
 
+def normalize_app_name(name):
+    """照合用に、空白・記号・大文字小文字の違いを落とす。"""
+    text = unicodedata.normalize("NFKC", name or "").lower()
+    text = re.sub(r"\s+for\s+mac(?:os)?$", "", text)
+    text = re.sub(r"\.app$", "", text)
+    return re.sub(r"[^0-9a-zぁ-んァ-ヶ一-龠々ー]+", "", text)
+
+
+def http_get_text(url, cache_path=None, timeout=20):
+    if cache_path and Path(cache_path).is_file():
+        return Path(cache_path).read_text(encoding="utf-8", errors="replace")
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "sagashite-don/0.2 (+description draft)"}
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        charset = resp.headers.get_content_charset() or "utf-8"
+        text = resp.read().decode(charset, errors="replace")
+    if cache_path:
+        Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(cache_path).write_text(text, encoding="utf-8")
+    return text
+
+
+class PageParser(HTMLParser):
+    """リンク、見出し、箇条書き、meta description を拾う小さな解析器。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.anchors = []
+        self.meta_description = ""
+        self.title = ""
+        self.headings = []
+        self.items = []
+        self.paragraphs = []
+        self._anchor = None
+        self._capture = None
+        self._buf = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a" and attrs.get("href"):
+            self._anchor = [attrs["href"], []]
+        elif tag == "meta" and attrs.get("name", "").lower() == "description":
+            self.meta_description = attrs.get("content", "").strip()
+        elif tag in ("title", "h1", "h2", "li", "p"):
+            self._capture = tag
+            self._buf = []
+
+    def handle_data(self, data):
+        if self._anchor is not None:
+            self._anchor[1].append(data)
+        if self._capture:
+            self._buf.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._anchor is not None:
+            href, parts = self._anchor
+            text = " ".join(" ".join(parts).split())
+            self.anchors.append((href, text))
+            self._anchor = None
+        if self._capture == tag:
+            text = " ".join(" ".join(self._buf).split())
+            if text:
+                if tag == "title":
+                    self.title = text
+                elif tag in ("h1", "h2"):
+                    self.headings.append(text)
+                elif tag == "li":
+                    self.items.append(text)
+                elif tag == "p":
+                    self.paragraphs.append(text)
+            self._capture = None
+            self._buf = []
+
+
+def parse_page(html_text):
+    parser = PageParser()
+    try:
+        parser.feed(html_text)
+    except Exception:
+        pass
+    return parser
+
+
+def html_to_text(html_text):
+    parser = parse_page(html_text)
+    parts = []
+    for part in parser.headings + parser.paragraphs + parser.items:
+        if part not in parts:
+            parts.append(part)
+    if parts:
+        return "\n".join(parts)
+    text = re.sub(r"<[^>]+>", " ", html_text or "")
+    return " ".join(html.unescape(text).split())
+
+
+def load_macappslibrary_index(cache_dir):
+    """Mac Apps Library の一覧を一度だけ取得し、名称から引ける索引を作る。"""
+    cache = Path(cache_dir) / "macappslibrary-apps.html"
+    try:
+        page = parse_page(
+            http_get_text("https://www.macappslibrary.com/apps", cache, timeout=30)
+        )
+    except Exception:
+        return {}
+    index = {}
+    for href, text in page.anchors:
+        match = re.search(r"/apps/([^/?#]+)/?$", href)
+        if not match:
+            continue
+        slug = urllib.parse.unquote(match.group(1))
+        url = urllib.parse.urljoin("https://www.macappslibrary.com/apps", href)
+        entry = {"slug": slug, "url": url, "text": text}
+        # slug（mac-whisper 等）とリンク文の先頭の両方で引けるようにする。
+        index.setdefault(normalize_app_name(slug), entry)
+        if text:
+            index.setdefault(normalize_app_name(text.split(" screenshot ")[0]), entry)
+    return index
+
+
+def macappslibrary_description(ev, index, cache_dir):
+    entry = index.get(normalize_app_name(ev["name"]))
+    if not entry:
+        return None
+    cache = Path(cache_dir) / f"macappslibrary-{entry['slug']}.html"
+    try:
+        page = parse_page(http_get_text(entry["url"], cache, timeout=30))
+    except Exception:
+        page = None
+    purpose = ""
+    functions = []
+    category = ""
+    if page:
+        purpose = page.meta_description
+        # 「What it does」の箇条書きを中心に、長すぎない範囲で拾う。
+        functions = [item for item in page.items if 8 <= len(item) <= 240][:6]
+        for href, text in page.anchors:
+            if "/categories/" in href and text:
+                category = text
+                break
+    if not purpose:
+        purpose = entry.get("text", "")
+    evidence = "\n".join([purpose] + functions).strip()
+    if not evidence:
+        return None
+    return {
+        "分類": category,
+        "利用目的": purpose[:300],
+        "主な機能": "／".join(functions)[:600],
+        "検索キーワード": "",
+        "生成手段": "macappslibrary",
+        "出典": entry["url"],
+        "要確認": "要確認",
+        "_evidence_text": evidence[:2000],
+    }
+
+
+def _macsoft_title_matches(title, app_name):
+    title_norm = normalize_app_name(title)
+    app_norm = normalize_app_name(app_name)
+    return bool(app_norm and app_norm in title_norm)
+
+
+def macsoft_description(ev, cache_dir):
+    """新しもの好きのダウンロード（macsoft.jp）の日本語紹介を根拠にする。
+
+    WordPress REST API を優先し、使えない場合はサイト内検索ページを見る。
+    記事本文をそのまま正本へ入れるためではなく、LLM生成と人の確認の
+    根拠として使う。したがって要確認を必ず付ける。
+    """
+    app_name = ev["name"]
+    safe_name = re.sub(r"[^0-9A-Za-z._-]+", "-", app_name).strip("-") or "app"
+    query = urllib.parse.urlencode({"search": app_name, "per_page": 10})
+    api_url = f"https://macsoft.jp/wp-json/wp/v2/search?{query}"
+    cache = Path(cache_dir) / f"macsoft-search-{safe_name}.json"
+    candidates = []
+    try:
+        results = http_get_json(api_url, cache, timeout=30)
+        if isinstance(results, list):
+            for item in results:
+                title = html.unescape(
+                    re.sub(r"<[^>]+>", "", item.get("title", ""))
+                ).strip()
+                if _macsoft_title_matches(title, app_name):
+                    candidates.append((title, item.get("url", ""), item.get("id")))
+    except Exception:
+        candidates = []
+
+    if not candidates:
+        search_url = "https://macsoft.jp/?" + urllib.parse.urlencode({"s": app_name})
+        cache = Path(cache_dir) / f"macsoft-search-{safe_name}.html"
+        try:
+            page = parse_page(http_get_text(search_url, cache, timeout=30))
+        except Exception:
+            return None
+        for href, text in page.anchors:
+            url = urllib.parse.urljoin("https://macsoft.jp/", href)
+            parsed = urllib.parse.urlparse(url)
+            if parsed.netloc != "macsoft.jp":
+                continue
+            if any(part in parsed.path for part in ("/category/", "/tag/", "/author/", "/page/")):
+                continue
+            if _macsoft_title_matches(text, app_name):
+                candidates.append((text, url, None))
+
+    if not candidates:
+        return None
+    # アプリ名で始まる短い題を優先する。
+    candidates.sort(key=lambda c: (not normalize_app_name(c[0]).startswith(normalize_app_name(app_name)), len(c[0])))
+    title, url, post_id = candidates[0]
+    evidence = title
+    if post_id:
+        post_url = f"https://macsoft.jp/wp-json/wp/v2/posts/{post_id}"
+        cache = Path(cache_dir) / f"macsoft-post-{post_id}.json"
+        try:
+            post = http_get_json(post_url, cache, timeout=30)
+            excerpt = html_to_text((post.get("excerpt") or {}).get("rendered", ""))
+            content = html_to_text((post.get("content") or {}).get("rendered", ""))
+            evidence = "\n".join(part for part in (title, excerpt, content) if part)
+            url = post.get("link") or url
+        except Exception:
+            pass
+    elif url:
+        cache = Path(cache_dir) / f"macsoft-page-{safe_name}.html"
+        try:
+            page = parse_page(http_get_text(url, cache, timeout=30))
+            parts = [title, page.meta_description] + page.paragraphs[:8] + page.items[:8]
+            evidence = "\n".join(part for part in parts if part)
+        except Exception:
+            pass
+    # 価格・セール等の宣伝文は根拠として弱いので、冒頭の紹介部分を中心にする。
+    evidence = evidence[:2000]
+    purpose = title
+    # 「AppName 1.2.3 - 説明」の形なら、説明部分を利用目的の候補にする。
+    match = re.match(r"^.+?\s[-–—]\s(.+)$", title)
+    if match:
+        purpose = match.group(1).strip()
+    return {
+        "分類": "",
+        "利用目的": purpose[:300],
+        "主な機能": "",
+        "検索キーワード": "",
+        "生成手段": "macsoft",
+        "出典": url or "https://macsoft.jp/",
+        "要確認": "要確認",
+        "_evidence_text": evidence,
+    }
+
+
 LLM_SYSTEM = """あなたはMacアプリケーションの用途を日本語で短く説明する助手である。
 根拠情報を優先する。アプリ名とBundle IDから著名なアプリケーションだと
 確実に分かる場合は、一般に知られた用途を書いてよい。
@@ -389,36 +643,52 @@ def llm_description(ev, evidence_text, base_url, model, api_key):
     }
 
 
-def describe(ev, methods, dictionary, homebrew_index, args):
+def describe(ev, methods, dictionary, homebrew_index, macappslibrary_index, args):
     """辞書を最優先し、外部の説明文を根拠に集め、最後にLLMか定型文で書く。"""
     if "dictionary" in methods:
         result = dictionary_description(ev, dictionary)
         if result:
             return result
-    evidence_text = ""
-    external = None
-    if "appstore" in methods:
-        external = appstore_description(ev, args.cache_dir, args.country)
+    externals = []
+    for method in methods:
+        external = None
+        if method == "appstore":
+            external = appstore_description(ev, args.cache_dir, args.country)
+            if external:
+                time.sleep(args.delay)
+        elif method == "homebrew":
+            external = homebrew_description(ev, homebrew_index)
+        elif method == "macsoft":
+            external = macsoft_description(ev, args.cache_dir)
+            if external:
+                time.sleep(args.delay)
+        elif method == "macappslibrary":
+            external = macappslibrary_description(
+                ev, macappslibrary_index, args.cache_dir
+            )
+            if external:
+                time.sleep(args.delay)
         if external:
-            evidence_text = external.pop("_evidence_text", "")
-            time.sleep(args.delay)
-    if not external and "homebrew" in methods:
-        external = homebrew_description(ev, homebrew_index)
-        if external:
-            evidence_text = external.pop("_evidence_text", "")
+            externals.append(external)
+    evidence_parts = []
+    for external in externals:
+        text = external.pop("_evidence_text", "")
+        if text:
+            evidence_parts.append(f"[{external['生成手段']}] {text}")
+    evidence_text = "\n\n".join(evidence_parts)[:4000]
     if "llm" in methods:
         try:
             result = llm_description(
                 ev, evidence_text, args.llm_base_url, args.llm_model,
                 os.environ.get(args.llm_api_key_env, ""),
             )
-            if external:
-                result["出典"] = external["出典"]
+            if externals:
+                result["出典"] = " / ".join(e["出典"] for e in externals)
             return result
         except Exception as exc:  # LLMが使えなくても他の手段で続ける
             print(f"警告: LLM生成に失敗（{ev['name']}）: {exc}", file=sys.stderr)
-    if external:
-        return external
+    if externals:
+        return externals[0]
     return rule_description(ev)
 
 
@@ -464,6 +734,10 @@ def main():
 
     dictionary = load_dictionary(args.dictionary) if "dictionary" in methods else {}
     homebrew_index = load_homebrew_index(args.cache_dir) if "homebrew" in methods else {}
+    macappslibrary_index = (
+        load_macappslibrary_index(args.cache_dir)
+        if "macappslibrary" in methods else {}
+    )
 
     # 全件実行は長くなるため、1件ごとに控えへ追記し、再開できるようにする
     checkpoint = Path(args.out + ".checkpoint.jsonl")
@@ -481,7 +755,7 @@ def main():
             rows.append(done[str(app_path)])
             continue
         ev = read_evidence(app_path)
-        desc = describe(ev, methods, dictionary, homebrew_index, args)
+        desc = describe(ev, methods, dictionary, homebrew_index, macappslibrary_index, args)
         row = {
             "格納場所": ev["location"],
             "アプリ名": ev["name"],
