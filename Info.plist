@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>AppSearch</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.app-purpose-search</string>
+	<string>net.kumecchi.sagashite-don</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>0.3.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>8</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>LSMinimumSystemVersion</key>

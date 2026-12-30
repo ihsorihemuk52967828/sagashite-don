@@ -9,12 +9,33 @@
   body { font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
          margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   header { position: sticky; top: 0; background: Canvas; padding-bottom: 8px; }
-  h1 { font-size: 18px; margin: 0 0 8px; }
+  h1 { font-size: 18px; margin: 0 8px 8px 0; display: inline-block; }
+  #version { font-size: 12px; opacity: .65; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   input[type="search"] { flex: 1 1 240px; font-size: 16px; padding: 6px 8px; }
   select, label.chk { font-size: 14px; }
   #count { font-size: 13px; opacity: .75; margin: 6px 0; }
-  #nodata { border: 1px solid #d97706; border-radius: 8px; padding: 12px; margin: 12px 0; }
+  .panel { border: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+           border-radius: 10px; padding: 16px; margin: 12px 0; max-width: 760px; }
+  .panel h2 { font-size: 16px; margin: 0 0 8px; }
+  .panel p { font-size: 14px; line-height: 1.6; margin: 6px 0; }
+  .panel label.chk { display: block; margin: 8px 0; line-height: 1.5; }
+  .panel .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;
+                    align-items: center; }
+  button.primary { font-size: 15px; font-weight: 600; padding: 8px 18px;
+                   border-radius: 8px; border: 2px solid #1f5fbf;
+                   background: #1f5fbf; color: #fff; cursor: pointer; }
+  button.primary:disabled { opacity: .45; cursor: default; }
+  button.secondary { font-size: 14px; padding: 8px 14px; border-radius: 8px;
+                     cursor: pointer; }
+  button.secondary:disabled { opacity: .45; cursor: default; }
+  #setup-progress { margin-top: 14px; }
+  #setup-progress progress { width: 100%; height: 18px; }
+  #setup-label { font-size: 13px; margin: 6px 0; }
+  .banner { border-radius: 8px; padding: 10px 14px; margin: 10px 0;
+            font-size: 14px; line-height: 1.6; max-width: 760px; }
+  #done-banner { border: 1px solid #15803d; background: color-mix(in srgb, #15803d 12%, Canvas); }
+  #sample-banner { border: 1px solid #d97706; background: color-mix(in srgb, #d97706 12%, Canvas); }
   table { border-collapse: collapse; width: 100%; font-size: 14px; }
   th, td { border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
            padding: 6px 8px; text-align: left; vertical-align: top; }
@@ -36,7 +57,7 @@
 </head>
 <body>
 <header>
-  <h1>探してドン</h1>
+  <h1>探してドン</h1><span id="version"></span>
   <div class="controls">
     <input id="q" type="search" placeholder="用途・機能・名称で検索（スペース区切りでAND検索）" autocomplete="off">
     <select id="fcat"><option value="">分類：すべて</option></select>
@@ -51,11 +72,41 @@
   </div>
   <div id="count"></div>
 </header>
-<div id="nodata" hidden>
-  データファイルが見つかりません。
-  <code>~/Library/Application Support/app-purpose-search/data.json</code>
-  を配置してから、メニューの「編集」→「データファイルを読み直す」（Command+R）を選んでください。
+
+<div id="done-banner" class="banner" hidden></div>
+<div id="sample-banner" class="banner" hidden>
+  これは見本の一覧です（12件）。自分のMacの一覧を作ると、用途の言葉で探せるようになります。
 </div>
+
+<section id="setup" class="panel" hidden>
+  <h2 id="setup-title">はじめに：自分の一覧を作ります</h2>
+  <p>このMacに入っているアプリケーションを調べ、用途の説明文の下書きを作ります。
+     説明文は、探してドンに同梱の共通辞書と、各アプリケーション自身の宣言から作ります。
+     下書きですので、違うものは後から「編集」で直せます。</p>
+  <p id="setup-rebuild-note" hidden>作り直すと、今の一覧は新しい下書きに置き換わります。
+     この画面で編集した分は残ります。今の一覧の控えも残します。</p>
+  <label class="chk"><input id="opt-appstore" type="checkbox" checked>
+    App Storeの説明文も使う（アプリケーションの識別子をAppleへ送ります）</label>
+  <label class="chk"><input id="opt-homebrew" type="checkbox" checked>
+    Homebrew Caskの説明文も使う（英語の説明です。個人の情報は送りません）</label>
+  <div class="buttons">
+    <button id="setup-start" class="primary" type="button">自分の一覧を作る</button>
+    <button id="setup-sample" class="secondary" type="button">まず見本で試す</button>
+    <button id="setup-close" class="secondary" type="button" hidden>閉じる</button>
+  </div>
+  <div id="setup-progress" hidden>
+    <div id="setup-label" role="status">準備しています</div>
+    <progress id="setup-bar" max="1" value="0"></progress>
+    <p id="setup-note">このまま待ってください。終わると画面が読み直され、
+       件数が表示されます。中止しても、今の一覧はそのまま残ります。
+       <span id="setup-elapsed"></span></p>
+    <div class="buttons">
+      <button id="setup-cancel" class="secondary" type="button">中止する</button>
+    </div>
+  </div>
+  <p id="setup-error" role="alert" style="color:#b91c1c"></p>
+</section>
+
 <div id="saved" role="status"></div>
 <dialog id="editor">
   <h2 id="editor-title" style="font-size:16px;margin:0"></h2>
@@ -77,13 +128,13 @@
 const LOC = {
   "/Applications": "Applications",
   "/Applications/Utilities": "Utilities",
+  "/System/Applications": "システム",
+  "/System/Applications/Utilities": "システム Utilities",
+  "/System/Library/CoreServices/Applications": "CoreServices",
   "_CoreServices_Applications": "CoreServices",
-  "_Developer_Applications": "Developer",
-  "_Xcode_Additional Tools/Audio": "Xcode追加 Audio",
-  "_Xcode_Additional Tools/Graphics": "Xcode追加 Graphics",
-  "_Xcode_Additional Tools/Hardware": "Xcode追加 Hardware",
-  "_Xcode_Additional Tools/Utilities": "Xcode追加 Utilities"
+  "_Developer_Applications": "Developer"
 };
+const INFO = window.__APP_INFO__ || {};
 const ROOT = window.__APP_DATA__ || null;
 const DATA = (ROOT && Array.isArray(ROOT.apps)) ? ROOT.apps : [];
 const $ = id => document.getElementById(id);
@@ -92,6 +143,7 @@ const needsCheck = d => ((d.o || "").includes("推定") || (d.o || "").includes(
                         && !(d.o || "").includes("調査済み");
 const hay = d => norm([LOC[d.g] || d.g, d.n, d.displayName, d.c, d.p, d.f, d.o, d.k, d.path].join(" "));
 const shownName = d => d.displayName || d.n;
+const locName = g => LOC[g] || (g || "").replace(/^\/Users\/[^/]+\//, "~/");
 
 function esc(s) {
   return (s || "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -105,10 +157,15 @@ function highlight(text, terms) {
   }
   return out;
 }
-function send(action, path) {
+function post(message) {
   if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.launcher) {
-    window.webkit.messageHandlers.launcher.postMessage({action: action, path: path});
-  } else {
+    window.webkit.messageHandlers.launcher.postMessage(message);
+    return true;
+  }
+  return false;
+}
+function send(action, path) {
+  if (!post({action: action, path: path})) {
     alert("この画面はブラウザ表示のため、起動はできません。\n" + path);
   }
 }
@@ -129,7 +186,8 @@ function render() {
   const sort = $("sort").value;
   if (sort === "name") list.sort((a, b) => shownName(a.d).localeCompare(shownName(b.d), "ja"));
   if (sort === "cat") list.sort((a, b) =>
-    a.d.c.localeCompare(b.d.c, "ja") || shownName(a.d).localeCompare(shownName(b.d), "ja"));
+    (a.d.c || "").localeCompare(b.d.c || "", "ja")
+    || shownName(a.d).localeCompare(shownName(b.d), "ja"));
   $("rows").innerHTML = list.map(x => {
     const d = x.d;
     const dis = d.launch ? "" : " disabled";
@@ -137,7 +195,7 @@ function render() {
       + (needsCheck(d) ? '<span class="flag">要確認</span>' : "")
       + (d.path ? '<div class="path">' + esc(d.path) + "</div>" : "")
       + "</td><td class='cat'>" + highlight(d.c, terms)
-      + "</td><td class='loc'>" + highlight(LOC[d.g] || d.g, terms)
+      + "</td><td class='loc'>" + highlight(locName(d.g), terms)
       + "</td><td>" + highlight(d.p, terms)
       + "</td><td>" + highlight(d.f, terms)
       + "</td><td>" + highlight(d.o, terms)
@@ -148,11 +206,64 @@ function render() {
       + "</td></tr>";
   }).join("");
   const gen = ROOT && ROOT.generated ? "（データ作成日 " + ROOT.generated + "）" : "";
-  $("count").textContent = list.length + " / " + DATA.length + " 件" + gen;
+  $("count").textContent = DATA.length
+    ? list.length + " / " + DATA.length + " 件" + gen
+    : "一覧はまだありません";
 }
 
+let setupRunning = false;
+function showSetup() {
+  const hasRealData = ROOT && !ROOT.sample;
+  $("setup-title").textContent = hasRealData
+    ? "自分の一覧を作り直します" : "はじめに：自分の一覧を作ります";
+  $("setup-rebuild-note").hidden = !hasRealData;
+  $("setup-sample").hidden = !!hasRealData;
+  $("setup-close").hidden = !ROOT;
+  $("setup-error").textContent = "";
+  $("setup").hidden = false;
+  $("setup-start").focus();
+}
+window.__showSetup = showSetup;
+window.__setupProgress = (done, total, label) => {
+  $("setup-progress").hidden = false;
+  const bar = $("setup-bar");
+  bar.max = Math.max(total, 1);
+  bar.value = Math.min(done, bar.max);
+  $("setup-label").textContent = label
+    + (total > 1 ? "（" + done + " / " + total + "）" : "");
+};
+let setupTimer = null;
+window.__setupFailed = message => {
+  setupRunning = false;
+  if (setupTimer) { clearInterval(setupTimer); setupTimer = null; }
+  $("setup-progress").hidden = true;
+  $("setup-start").disabled = false;
+  $("setup-sample").disabled = false;
+  $("setup-cancel").disabled = false;
+  $("setup-error").textContent = message;
+};
+
 function init() {
-  if (!ROOT) $("nodata").hidden = false;
+  if (INFO.version) $("version").textContent = INFO.version;
+  const result = window.__SETUP_RESULT__;
+  if (result) {
+    const banner = $("done-banner");
+    banner.hidden = false;
+    banner.textContent = "一覧を作りました。" + result.count + "件です。"
+      + (result.needCheck
+          ? "説明文の下書きのうち" + result.needCheck
+            + "件は「要確認」です。違うものは「編集」で直してください。"
+          : "")
+      + (result.appliedEdits
+          ? "前に編集した" + result.appliedEdits + "件は残してあります。" : "")
+      + "用途の言葉を検索欄へ入れて試してください。";
+  }
+  if (ROOT && ROOT.sample) {
+    $("sample-banner").hidden = false;
+    showSetup();
+  } else if (!ROOT) {
+    showSetup();
+  }
   const cats = [...new Set(DATA.map(d => d.c).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "ja"));
   for (const c of cats) {
@@ -162,11 +273,42 @@ function init() {
   const locs = [...new Set(DATA.map(d => d.g).filter(Boolean))];
   for (const g of locs) {
     const o = document.createElement("option");
-    o.value = g; o.textContent = LOC[g] || g; $("floc").appendChild(o);
+    o.value = g; o.textContent = locName(g); $("floc").appendChild(o);
   }
   for (const id of ["q", "fcat", "floc", "sort", "fneed", "flaunch"]) {
     $(id).addEventListener("input", render);
   }
+  $("setup-start").addEventListener("click", () => {
+    if (setupRunning) return;
+    setupRunning = true;
+    $("setup-error").textContent = "";
+    $("setup-start").disabled = true;
+    $("setup-sample").disabled = true;
+    window.__setupProgress(0, 1, "準備しています");
+    const startedAt = Date.now();
+    $("setup-elapsed").textContent = "";
+    setupTimer = setInterval(() => {
+      const sec = Math.round((Date.now() - startedAt) / 1000);
+      $("setup-elapsed").textContent = "（開始から" + sec + "秒）";
+    }, 1000);
+    if (!post({action: "setup",
+               useAppStore: $("opt-appstore").checked,
+               useHomebrew: $("opt-homebrew").checked})) {
+      window.__setupFailed("この画面はブラウザ表示のため、一覧を作れません。");
+    }
+  });
+  $("setup-cancel").addEventListener("click", () => {
+    post({action: "cancelSetup"});
+    $("setup-cancel").disabled = true;
+    $("setup-label").textContent = "中止しています";
+  });
+  $("setup-sample").addEventListener("click", () => {
+    if (!post({action: "sample"})) {
+      $("setup-error").textContent = "この画面はブラウザ表示のため、見本を使えません。";
+    }
+  });
+  $("setup-close").addEventListener("click", () => { $("setup").hidden = true; });
+
   let editing = null;
   window.__editSaved = () => {
     $("saved").textContent = "保存しました。編集は edits.json にも記録されています。";
@@ -193,21 +335,28 @@ function init() {
     const values = {};
     for (const f of ["c", "p", "f", "o", "k"]) {
       values[f] = $("e-" + f).value.trim();
-      editing[f] = values[f];
     }
-    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.launcher) {
-      window.webkit.messageHandlers.launcher.postMessage(Object.assign({
-        action: "save", name: editing.n, path: editing.path || "",
-        bundleId: editing.bundleId || ""
-      }, values));
-    } else {
+    // 編集して保存した行は、確認済みとして「要確認」の印を外す
+    if (values.o.includes("要確認")) {
+      values.o = values.o.replace(/要確認・/g, "").replace(/。要確認/g, "。")
+        .replace(/要確認/g, "").trim();
+      if (!values.o.includes("確認済み")) {
+        values.o += values.o ? "（編集で確認済み）" : "編集で確認済み";
+      }
+    }
+    for (const f of ["c", "p", "f", "o", "k"]) editing[f] = values[f];
+    if (!post(Object.assign({
+          action: "save", name: editing.n, path: editing.path || "",
+          bundleId: editing.bundleId || ""
+        }, values))) {
       $("saved").textContent = "ブラウザ表示のため保存できません。";
     }
     $("editor").close();
     render();
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "/" && document.activeElement !== $("q")) {
+    if (e.key === "/" && document.activeElement !== $("q")
+        && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
       e.preventDefault(); $("q").focus();
     }
     if (e.key === "Escape" && document.activeElement === $("q")) {
@@ -215,7 +364,7 @@ function init() {
     }
   });
   render();
-  $("q").focus();
+  if (ROOT && !ROOT.sample) $("q").focus();
 }
 init();
 </script>

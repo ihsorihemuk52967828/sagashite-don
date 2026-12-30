@@ -1,0 +1,152 @@
+{
+ "generated": "2026-12-31",
+ "source": "見本データ（12件）",
+ "count": 12,
+ "apps": [
+  {
+   "g": "/Applications",
+   "n": "Safari",
+   "c": "ブラウザ",
+   "p": "ウェブページの閲覧",
+   "f": "タブ、ブックマーク、リーディングリスト、パスワード管理",
+   "o": "",
+   "k": "ブラウザ ウェブ インターネット ホームページ",
+   "path": "/Applications/Safari.app",
+   "bundleId": "com.apple.Safari",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Firefox",
+   "c": "ブラウザ",
+   "p": "ウェブページの閲覧",
+   "f": "タブ、拡張機能、プライベートブラウジング",
+   "o": "",
+   "k": "ブラウザ ウェブ インターネット",
+   "path": "/Applications/Firefox.app",
+   "bundleId": "org.mozilla.firefox",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Google Chrome",
+   "c": "ブラウザ",
+   "p": "インターネット閲覧に使用する",
+   "f": "タブ管理、拡張機能対応、プライベートブラウジング",
+   "o": "",
+   "k": "ウェブブラウザ タブ 拡張機能",
+   "path": "/Applications/Google Chrome.app",
+   "bundleId": "com.google.Chrome",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Microsoft Word",
+   "c": "文書作成",
+   "p": "ワープロで文章を作成・編集する",
+   "f": "テンプレート、リアルタイム共同編集、クラウド同期、校正機能",
+   "o": "",
+   "k": "ワープロ 文書作成 共同編集",
+   "path": "/Applications/Microsoft Word.app",
+   "bundleId": "com.microsoft.Word",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Microsoft Excel",
+   "c": "表計算",
+   "p": "スプレッドシートの作成・編集・共有を行う",
+   "f": "データ入力、数式計算、チャート作成、共同編集、AIによる分析支援",
+   "o": "",
+   "k": "スプレッドシート 表計算 データ分析 チャート 共同編集",
+   "path": "/Applications/Microsoft Excel.app",
+   "bundleId": "com.microsoft.Excel",
+   "launch": true
+  },
+  {
+   "g": "/System/Applications",
+   "n": "Preview",
+   "c": "ユーティリティ",
+   "p": "PDFと画像の閲覧・注釈",
+   "f": "PDF表示、注釈、署名、画像の形式変換",
+   "o": "",
+   "k": "PDF 画像 プレビュー 注釈",
+   "path": "/System/Applications/Preview.app",
+   "bundleId": "com.apple.Preview",
+   "launch": true
+  },
+  {
+   "g": "/System/Applications/Utilities",
+   "n": "Terminal",
+   "c": "開発ツール",
+   "p": "コマンドライン操作",
+   "f": "シェル実行、SSH接続",
+   "o": "",
+   "k": "ターミナル コマンド シェル CLI",
+   "path": "/System/Applications/Utilities/Terminal.app",
+   "bundleId": "com.apple.Terminal",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Visual Studio Code",
+   "c": "開発ツール",
+   "p": "プログラムの作成・編集",
+   "f": "コード編集、デバッグ、Git連携、拡張機能",
+   "o": "",
+   "k": "エディタ プログラミング コーディング 開発",
+   "path": "/Applications/Visual Studio Code.app",
+   "bundleId": "com.microsoft.VSCode",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Zotero",
+   "c": "研究",
+   "p": "文献管理と引用作成",
+   "f": "資料収集・整理・引用生成・共有",
+   "o": "",
+   "k": "文献管理 引用ツール 研究支援",
+   "path": "/Applications/Zotero.app",
+   "bundleId": "org.zotero.zotero",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "VLC",
+   "c": "メディア再生",
+   "p": "動画・音声ファイルを再生するためのプレイヤー",
+   "f": "多種メディアフォーマット対応、ネットワークストリーム再生、字幕・オーディオトラック切替",
+   "o": "",
+   "k": "動画再生 音声再生 ストリーミング",
+   "path": "/Applications/VLC.app",
+   "bundleId": "org.videolan.vlc",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "Obsidian",
+   "c": "文書作成",
+   "p": "Markdownでノートや知識ベースを管理する",
+   "f": "ローカルフォルダ上でMarkdownファイルを編集・リンクし、グラフビューやプラグインで拡張",
+   "o": "",
+   "k": "ノート管理 マークダウン 知識ベース",
+   "path": "/Applications/Obsidian.app",
+   "bundleId": "md.obsidian",
+   "launch": true
+  },
+  {
+   "g": "/Applications",
+   "n": "1Password",
+   "c": "パスワード管理",
+   "p": "機密情報を安全に保存し、ウェブサイトやアプリへのログインを自動化する",
+   "f": "パスワード生成・保存、フォーム入力の自動化、多要素認証サポート、データ共有・監視",
+   "o": "",
+   "k": "パスワード管理 アクセス自動化 セキュリティ",
+   "path": "/Applications/1Password.app",
+   "bundleId": "com.1password.1password",
+   "launch": true
+  }
+ ],
+ "sample": true
+}
