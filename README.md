@@ -16,7 +16,7 @@
 ## 使い方（dmg版）
 
 [Releases](https://github.com/ihsorihemuk52967828/sagashite-don/releases)
-から `sagashite-don-0.3.1.dmg` をダウンロードし、開いて
+から `sagashite-don-0.3.2.dmg` をダウンロードし、開いて
 「探してドン」を「Applications」へドラッグする。対応は
 macOS 12以降、Apple Silicon／Intel のどちらでもよい。
 
@@ -39,6 +39,12 @@ Homebrew Caskの説明文（英語）も使うかどうかは、画面の
 一覧はこのMacの中だけに保存される
 （`~/Library/Application Support/app-purpose-search/data.json`）。
 検索のときに外部へ送信することはない。
+
+起動時に、GitHubの配布ページに新しい版があるかどうかを確認する。
+新しい版があるときだけ知らせ、自動では置き換えない。確認では
+版の情報だけを問い合わせ、一覧の内容は送らない。メニューの
+「探してドン」→「設定…」（Command+,）で確認を止めることも
+できる。「新しい版を確認…」で、その場で確認もできる。
 
 ターミナルで説明文を細かく作りたい場合は、下のキットの使い方も
 そのまま使える。macsoft.jp（新しもの好きのダウンロード）の
@@ -148,6 +154,8 @@ open "探してドン.app"
 - 検索アプリケーションは、検索のときに外部へ送信しない。
   初回に一覧を作るときは、画面で選んだ場合だけ、App Storeへ
   アプリケーションの識別子を送り、Homebrew Caskの一覧を取得する。
+  起動時の新しい版の確認では、GitHubへ版の情報だけを問い合わせ、
+  一覧の内容は送らない。設定で確認を止めることができる。
 - `describe_apps.py` の外部送信は、選んだ手段による。
   App StoreへはBundle ID、macsoft.jpへはアプリケーション名、
   クラウドLLMへはアプリケーション名と根拠情報だけを送る。

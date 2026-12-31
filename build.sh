@@ -17,7 +17,8 @@ APP="探してドン.app"
 DATA_DIR="$HOME/Library/Application Support/app-purpose-search"
 DATA_FILE="$DATA_DIR/data.json"
 
-for f in main.swift index.html Info.plist common-apps.json sample-data.json; do
+for f in main.swift index.html Info.plist common-apps.json sample-data.json \
+         ja.lproj/InfoPlist.strings ja.lproj/Localizable.strings; do
   if [ ! -f "$f" ]; then
     echo "必要なファイルがありません: $f"
     exit 1
@@ -30,7 +31,7 @@ if ! command -v swiftc >/dev/null 2>&1; then
 fi
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ja.lproj"
 
 if [ "${UNIVERSAL:-0}" = "1" ]; then
   TMPBIN="$(mktemp -d)"
@@ -50,6 +51,8 @@ cp index.html "$APP/Contents/Resources/index.html"
 cp common-apps.json "$APP/Contents/Resources/common-apps.json"
 cp sample-data.json "$APP/Contents/Resources/sample-data.json"
 cp Info.plist "$APP/Contents/Info.plist"
+cp ja.lproj/InfoPlist.strings ja.lproj/Localizable.strings \
+  "$APP/Contents/Resources/ja.lproj/"
 if [ -f AppIcon.png ] && command -v iconutil >/dev/null 2>&1; then
   # icns は Mac の iconutil で作る（手作り icns は小さい表示で崩れる場合がある）
   ICONSET="$(mktemp -d)/AppIcon.iconset"
@@ -68,6 +71,7 @@ fi
 # 簡易署名（Developer ID による署名・公証はしていない。
 # 配布した dmg から入れた場合は、初回に「このまま開く」の手順が要る）
 codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
 
 if [ "${SKIP_DATA:-0}" = "1" ]; then
   echo "data.json の配置はしませんでした（SKIP_DATA=1）。"

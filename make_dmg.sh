@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-VERSION="0.3.1"
+VERSION="0.3.2"
 APP="探してドン.app"
 DMG="sagashite-don-$VERSION.dmg"
 STAGE="$(mktemp -d /tmp/sagashite-don-dmg.XXXXXX)"

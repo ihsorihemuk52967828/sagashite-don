@@ -7,7 +7,67 @@ import WebKit
 //   （共通辞書、App Store、Homebrew Cask、アプリケーション自身の宣言）
 // - 検索結果からアプリケーションを起動できる（許可した場所の実在する .app のみ）
 
-let appVersion = "0.3.1"
+let appVersion = "0.3.2"
+
+// MARK: - 更新チェック
+
+enum UpdateSettingKey {
+    static let checkAtLaunch = "checkUpdatesAtLaunch"
+    static let skippedVersion = "skippedUpdateVersion"
+}
+
+struct UpdateInfo {
+    let version: String
+    let pageURL: URL
+}
+
+enum UpdateChecker {
+    static let releasesAPI = URL(string:
+        "https://api.github.com/repos/ihsorihemuk52967828/sagashite-don/releases/latest")!
+    static let releasesPage = URL(string:
+        "https://github.com/ihsorihemuk52967828/sagashite-don/releases")!
+
+    static var enabledAtLaunch: Bool {
+        UserDefaults.standard.object(forKey: UpdateSettingKey.checkAtLaunch) as? Bool ?? true
+    }
+
+    static func parts(_ version: String) -> [Int] {
+        version.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+            .split(separator: ".")
+            .map { Int($0.prefix(while: { $0.isNumber })) ?? 0 }
+    }
+
+    static func isNewer(_ candidate: String, than current: String) -> Bool {
+        let a = parts(candidate), b = parts(current)
+        for i in 0..<max(a.count, b.count) {
+            let x = i < a.count ? a[i] : 0
+            let y = i < b.count ? b[i] : 0
+            if x != y { return x > y }
+        }
+        return false
+    }
+
+    // GitHub Releases の最新版を確認する。失敗したら nil（作業は止めない）。
+    // 送るのは版の問い合わせだけで、一覧の内容は送らない。
+    static func fetchLatest(completion: @escaping (UpdateInfo?) -> Void) {
+        var request = URLRequest(url: releasesAPI)
+        request.timeoutInterval = 10
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("sagashite-don/\(appVersion)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            var info: UpdateInfo? = nil
+            if let data = data,
+               (response as? HTTPURLResponse)?.statusCode == 200,
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let tag = object["tag_name"] as? String {
+                let page = (object["html_url"] as? String).flatMap(URL.init(string:)) ?? releasesPage
+                info = UpdateInfo(version: tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV")),
+                                  pageURL: page)
+            }
+            DispatchQueue.main.async { completion(info) }
+        }.resume()
+    }
+}
 
 struct Evidence {
     var name: String
@@ -300,6 +360,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     let frameName = "MainWindow"
     var setupTask: Task<Void, Never>?
     var setupResult: [String: Any]?
+    var settingsWindow: NSWindow?
+    var updateCheckbox: NSButton!
+    var updateStatusLabel: NSTextField!
 
     var allowedPrefixes: [String] {
         scanRoots().map { $0 + "/" }
@@ -344,6 +407,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(webView)
         NSApp.activate(ignoringOtherApps: true)
+
+        if UpdateChecker.enabledAtLaunch {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.checkForUpdates(manual: false)
+            }
+        }
     }
 
     func loadPage() {
@@ -357,7 +426,137 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        return true
+        return settingsWindow?.isVisible != true
+    }
+
+    // MARK: - 設定と更新チェック
+
+    @objc func showSettings(_ sender: Any?) {
+        if settingsWindow == nil {
+            buildSettingsWindow()
+        }
+        refreshSettingsControls()
+        settingsWindow?.center()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func buildSettingsWindow() {
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 220),
+                           styleMask: [.titled, .closable],
+                           backing: .buffered, defer: false)
+        win.title = "探してドンの設定"
+        win.isReleasedWhenClosed = false
+
+        let heading = NSTextField(labelWithString: "新しい版の確認")
+        heading.font = .boldSystemFont(ofSize: 13)
+        updateCheckbox = NSButton(checkboxWithTitle: "起動時に新しい版を確認する",
+                                  target: self, action: #selector(updateCheckboxChanged(_:)))
+        let checkNowButton = NSButton(title: "いま確認する",
+                                      target: self, action: #selector(checkNow(_:)))
+        updateStatusLabel = NSTextField(wrappingLabelWithString: "")
+        updateStatusLabel.font = .systemFont(ofSize: 12)
+        updateStatusLabel.textColor = .secondaryLabelColor
+        let note = NSTextField(wrappingLabelWithString:
+            "新しい版の確認では、GitHubへ版の情報だけを問い合わせます。" +
+            "自分の一覧の内容は送られません。新しい版があっても自動では置き換えません。")
+        note.font = .systemFont(ofSize: 12)
+        note.textColor = .secondaryLabelColor
+
+        let stack = NSStackView(views: [heading, updateCheckbox, checkNowButton,
+                                        updateStatusLabel, note])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let content = NSView()
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: content.topAnchor),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor),
+            updateStatusLabel.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
+            note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
+        ])
+        win.contentView = content
+        settingsWindow = win
+    }
+
+    private func refreshSettingsControls() {
+        updateCheckbox.state = UpdateChecker.enabledAtLaunch ? .on : .off
+        updateStatusLabel.stringValue = "現在の版：\(appVersion)"
+    }
+
+    @objc func updateCheckboxChanged(_ sender: Any?) {
+        UserDefaults.standard.set(updateCheckbox.state == .on,
+                                  forKey: UpdateSettingKey.checkAtLaunch)
+    }
+
+    @objc func checkNow(_ sender: Any?) {
+        updateStatusLabel.stringValue = "新しい版を確認しています…"
+        checkForUpdates(manual: true)
+    }
+
+    @objc func checkForUpdatesMenu(_ sender: Any?) {
+        checkForUpdates(manual: true)
+    }
+
+    func checkForUpdates(manual: Bool) {
+        UpdateChecker.fetchLatest { [weak self] info in
+            guard let self = self else { return }
+            guard let info = info else {
+                if manual {
+                    self.showUpdateMessage("新しい版を確認できませんでした",
+                        informative: "インターネットに接続できないか、配布ページに届きませんでした。作業はそのまま続けられます。")
+                }
+                return
+            }
+            if UpdateChecker.isNewer(info.version, than: appVersion) {
+                let skipped = UserDefaults.standard
+                    .string(forKey: UpdateSettingKey.skippedVersion)
+                if manual || skipped != info.version {
+                    self.showUpdateAvailable(info)
+                }
+            } else if manual {
+                self.showUpdateMessage("新しい版はありません",
+                    informative: "現在の版（\(appVersion)）が最新です。")
+            }
+            if manual {
+                self.updateStatusLabel?.stringValue =
+                    "現在の版：\(appVersion)／配布中の最新版：\(info.version)"
+            }
+        }
+    }
+
+    private func showUpdateAvailable(_ info: UpdateInfo) {
+        let alert = NSAlert()
+        alert.messageText = "探してドンの新しい版 \(info.version) があります"
+        alert.informativeText = "現在の版は \(appVersion) です。配布ページから新しい版をダウンロードして、Applicationsフォルダの「探してドン.app」と置き換えてください。自分の一覧はそのまま残ります。自動では置き換えません。"
+        alert.addButton(withTitle: "配布ページを開く")
+        alert.addButton(withTitle: "あとで")
+        alert.addButton(withTitle: "この版は知らせない")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            NSWorkspace.shared.open(info.pageURL)
+        case .alertThirdButtonReturn:
+            UserDefaults.standard.set(info.version, forKey: UpdateSettingKey.skippedVersion)
+        default:
+            break
+        }
+    }
+
+    private func showUpdateMessage(_ message: String, informative: String) {
+        if settingsWindow?.isVisible == true {
+            updateStatusLabel.stringValue = informative
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = informative
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 
     // MARK: - データの受け渡し
@@ -854,6 +1053,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate,
                                    .orderFrontStandardAboutPanel(_:)),
                                keyEquivalent: "")
         appMenu.addItem(about)
+        appMenu.addItem(NSMenuItem.separator())
+        let settings = NSMenuItem(title: "設定…",
+                                  action: #selector(showSettings(_:)),
+                                  keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        let check = NSMenuItem(title: "新しい版を確認…",
+                               action: #selector(checkForUpdatesMenu(_:)),
+                               keyEquivalent: "")
+        check.target = self
+        appMenu.addItem(check)
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "\(appTitle)を隠す",
                         action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
